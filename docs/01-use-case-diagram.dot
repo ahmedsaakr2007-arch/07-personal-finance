@@ -1,0 +1,9 @@
+digraph usecase { rankdir=LR; bgcolor="white"; node [fontname="DejaVu Sans", fontsize=11]; edge [fontname="DejaVu Sans", fontsize=9, color="#54657a"];
+  user [label="Budgeter", shape=box, style="rounded,filled", fillcolor="#E4E6FF"];
+  node [shape=ellipse, style=filled, fillcolor="white", color="#545BFE"];
+  a1 [label="Assign money to envelopes"]; a2 [label="Move money, cover overspending"]; a3 [label="Set goals (monthly, weekly, by date)"];
+  b1 [label="Add, split, transfer, import"]; b2 [label="Approve, clear, reconcile"]; b3 [label="Rules and payees"];
+  c1 [label="Scheduled bills and income"]; c2 [label="Loans and debt payoff plan"]; c3 [label="Investments and prices"];
+  d1 [label="Spending, income, trends reports"]; d2 [label="Net worth and age of money"];
+  user -> a1; user -> a2; user -> a3; user -> b1; user -> b2; user -> b3; user -> c1; user -> c2; user -> c3; user -> d1; user -> d2;
+}

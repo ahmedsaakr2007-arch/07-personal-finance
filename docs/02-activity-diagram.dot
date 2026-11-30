@@ -1,0 +1,5 @@
+digraph act { rankdir=TB; bgcolor="white"; node [fontname="DejaVu Sans", fontsize=11]; edge [fontname="DejaVu Sans", fontsize=9, color="#54657a"]; node [shape=box, style="rounded,filled", fillcolor="white", color="#545BFE"];
+  subgraph cluster_u { label="Budgeter"; style=filled; fillcolor="#F1F2FF"; a1 [label="Get paid: income row"]; a2 [label="Assign Ready to Assign to categories"]; a3 [label="Spend: add transaction"]; a4 [label="Review and approve"]; a5 [label="Reconcile with the bank"]; }
+  subgraph cluster_s { label="System"; style=filled; fillcolor="#EAF8F1"; b1 [label="R1, R2: money waits in Ready to Assign"]; b2 [label="R3, R4: available rolls over, overspending flagged"]; b3 [label="R5: card spending moves to the payment envelope"]; b4 [label="R10, R11: lock rows, add adjustment"]; }
+  a1 -> b1 -> a2 -> b2 -> a3 -> b3 -> a4 -> a5 -> b4;
+}
