@@ -1,4 +1,6 @@
+# Envelope
 
+Personal finance desktop app: accounts and payees, monthly budgets, split transactions, bills and recurring payments, loans, investments and net worth over time.
 
 ---
 
