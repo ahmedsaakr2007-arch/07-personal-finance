@@ -118,6 +118,57 @@ class BudgetMixin(TxnMixin):
         self.log("moved money", f"{amt:.2f}")
         return self.month_view(month)
 
+    # ------------------------------------------------- carry-over and rollover
+    def set_carry(self, category_id: int, on: bool) -> dict[str, Any]:
+        """Turn the per-envelope carry-over switch on or off."""
+        self.category(category_id)
+        self.db.update("categories", category_id, {"carry_over": 1 if on else 0})
+        self.log("carry-over", ("on " if on else "off ") + str(category_id))
+        return {"ok": True, "carry_over": 1 if on else 0}
+
+    def rollover_month(self, month: str = "") -> dict[str, Any]:
+        """Close the month for every envelope whose switch is off: its leftover goes back to Ready to Assign."""
+        month = month or self.this_month()
+        view = self.month_view(month)
+        moved = 0.0
+        names: list[str] = []
+        for g in view["groups"]:
+            for c in g["categories"]:
+                if c["hidden"] or int(c.get("carry_over", 1)):
+                    continue
+                if c["available"] > 0.004:
+                    self.assign(month, c["id"], c["assigned"] - c["available"])
+                    moved += c["available"]
+                    names.append(c["name"])
+        if names:
+            self.log("rollover", month + " " + f"{moved:.2f}")
+        out = self.month_view(month)
+        out["moved"] = money(moved)
+        out["released_from"] = names
+        return out
+
+    def month_summary(self, month: str = "") -> dict[str, Any]:
+        """What came in, what went out, what is left, and the three envelopes that took the most."""
+        month = month or self.this_month()
+        view = self.month_view(month)
+        act = self._activity(month)
+        income = act.pop(self.rta_category(), 0.0)
+        spent_rows: list[dict[str, Any]] = []
+        total_out = 0.0
+        left = view["rta"]
+        for g in view["groups"]:
+            for c in g["categories"]:
+                if c["hidden"]:
+                    continue
+                left += c["available"]
+                spent = -min(0.0, c["activity"])
+                if spent > 0.004:
+                    total_out += spent
+                    spent_rows.append({"id": c["id"], "name": c["name"], "emoji": c["emoji"], "spent": money(spent)})
+        spent_rows.sort(key=lambda r: r["spent"], reverse=True)
+        return {"month": month, "in": money(income), "out": money(total_out), "left": money(left),
+                "rta": view["rta"], "assigned": view["totals"]["assigned"], "top": spent_rows[:3], "count": len(spent_rows)}
+
     def auto_assign(self, month: str, mode: str = "underfunded") -> dict[str, Any]:
         view = self.month_view(month)
         rta = view["rta"]

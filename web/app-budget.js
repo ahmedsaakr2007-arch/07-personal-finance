@@ -59,6 +59,12 @@
   }
 
   /* ------------------------------------------------------------ inspector */
+  /* Below 1181px the envelope inspector sits under the table rather than beside it, so opening a
+     category has to bring the panel into view or the click looks like it did nothing. */
+  function showInspector(panel) {
+    if (window.innerWidth <= 1180 && panel && panel.scrollIntoView) panel.scrollIntoView({block: 'start', behavior: 'smooth'});
+  }
+
   function inspector(v, box, cats) {
     K.clear(box);
     var c = null;
@@ -71,13 +77,27 @@
         h('div', {class: 'kv'}, h('span', null, 'Assigned'), h('b', null, EV.money(t.assigned))),
         h('div', {class: 'kv'}, h('span', null, 'Activity'), h('b', null, EV.money(t.activity))),
         h('div', {class: 'kv'}, h('span', null, 'Available'), h('b', null, EV.money(t.available)))));
+      var sum = h('div', {class: 'box'});
+      box.appendChild(h('div', null, h('label', {class: 'field-label'}, 'This month'), sum));
+      A('month/summary?' + EV.qs({month: v.month})).then(function (s) {
+        K.clear(sum);
+        sum.appendChild(h('div', {class: 'kv'}, h('span', null, 'Total in'), h('b', {class: 'num pos'}, EV.money(s.in))));
+        sum.appendChild(h('div', {class: 'kv'}, h('span', null, 'Total out'), h('b', {class: 'num'}, EV.money(s.out))));
+        sum.appendChild(h('div', {class: 'kv'}, h('span', null, 'Total left'), h('b', {class: 'num'}, EV.money(s.left))));
+        if (s.top.length) {
+          sum.appendChild(h('small', {class: 'muted'}, 'Biggest envelopes'));
+          s.top.forEach(function (t) { sum.appendChild(h('div', {class: 'kv'}, h('span', null, (t.emoji ? t.emoji + ' ' : '') + t.name), h('b', null, EV.money(t.spent)))); });
+        } else {
+          sum.appendChild(h('small', {class: 'muted'}, 'Nothing spent from an envelope yet this month'));
+        }
+      }, K.fail);
       if (v.underfunded > 0.004) box.appendChild(h('button', {class: 'todo warn', type: 'button', onclick: function () { A('autoassign', {month: v.month, mode: 'underfunded'}).then(function (r) { K.toast('Assigned ' + EV.money(r.assigned_now)); K.refresh(); EV.side(); }, K.fail); }}, h('i', null, K.icon('target', 18)), h('span', null, h('b', null, EV.money(v.underfunded) + ' ' + EV.T('Underfunded')), h('small', null, 'Tap to cover all goals from Ready to Assign'))));
       if (v.overspent > 0) box.appendChild(h('div', {class: 'todo bad'}, h('i', null, K.icon('alert', 18)), h('span', null, h('b', null, v.overspent + ' ' + EV.T('Overspent categories')), h('small', null, 'Move money to cover them'))));
       if (v.overspent_prior > 0.004) box.appendChild(h('div', {class: 'note'}, EV.T('Last month you overspent cash categories by') + ' ' + EV.money(v.overspent_prior) + '. ' + EV.T('That money was taken from Ready to Assign.')));
       var note = h('textarea', {rows: 3, placeholder: 'Write a note for this month'}, v.note || '');
       box.appendChild(h('div', null, h('label', {class: 'field-label'}, 'Month note'), note,
         h('button', {class: 'btn soft sm', type: 'button', style: {marginTop: '6px'}, onclick: function () { A('note', {month: v.month, text: note.value}).then(function () { K.toast('Note saved'); }, K.fail); }}, 'Save note')));
-      box.appendChild(h('div', {class: 'row'}, K.btn('New group', 'ghost sm', function () { addModal('group', v.groups); }, 'plus'), K.btn('New category', 'ghost sm', function () { addModal('cat', v.groups.filter(function (g) { return g.name !== 'Inflow' && g.name !== 'Credit card payments'; })); }, 'plus')));
+      box.appendChild(h('div', {class: 'row'}, K.btn('New group', 'ghost sm', function () { addModal('group', v.groups); }, 'plus'), K.btn('New category', 'ghost sm', function () { addModal('cat', v.groups.filter(function (g) { return g.name !== 'Inflow' && g.name !== 'Credit card payments'; })); }, 'plus'), K.btn('Roll over month', 'ghost sm', function () { rolloverModal(v); }, 'repeat')));
       return;
     }
     var tg = c.target, nm = h('h3', null, (c.emoji ? c.emoji + ' ' : '') + c.name);
@@ -96,6 +116,16 @@
     }
     goal.appendChild(h('button', {class: 'btn ghost sm', type: 'button', onclick: function () { targetModal(c); }}, K.icon('target', 14), tg.kind === 'none' ? 'Create a goal' : 'Edit goal'));
     box.appendChild(goal);
+    var carryOn = +c.carry_over !== 0;
+    box.appendChild(h('div', null, h('label', {class: 'field-label'}, 'Month rollover'),
+      h('button', {class: 'btn ghost sm', type: 'button', 'aria-pressed': carryOn ? 'true' : 'false', onclick: function () {
+        A('category/carry', {id: c.id, carry_over: !carryOn}).then(function () {
+          K.toast(carryOn ? 'Leftover will go back to Ready to Assign' : 'Leftover will carry into next month');
+          EV.cache = {}; K.refresh();
+        }, K.fail);
+      }}, K.icon('repeat', 14), carryOn ? 'Leftover carries over' : 'Leftover goes back to Ready to Assign'),
+      h('small', {class: 'muted'}, carryOn ? 'What is left in this envelope stays in it next month.' : 'What is left in this envelope returns to Ready to Assign when the month is rolled over.')));
+
     var quick = h('div', {class: 'quick'});
     if (tg.needed > 0.004) quick.appendChild(h('button', {type: 'button', onclick: function () { A('assign', {month: v.month, category_id: c.id, amount: c.assigned + tg.needed}).then(function () { K.refresh(); EV.side(); }, K.fail); }}, h('span', null, 'Assign the amount needed'), h('b', null, EV.money(tg.needed))));
     if (c.available < -0.004) quick.appendChild(h('button', {type: 'button', onclick: function () { A('assign', {month: v.month, category_id: c.id, amount: c.assigned - c.available}).then(function () { K.refresh(); EV.side(); }, K.fail); }}, h('span', null, 'Cover overspending from Ready to Assign'), h('b', null, EV.money(-c.available))));
@@ -118,6 +148,21 @@
         recent.appendChild(h('div', {class: 'row between'}, h('span', null, h('b', null, t.payee || 'Transaction'), h('br'), h('small', {class: 'muted'}, EV.day(t.day))), h('b', {class: 'num ' + (t.amount > 0 ? 'pos' : '')}, EV.money(t.amount))));
       });
     }, K.fail);
+  }
+
+  function rolloverModal(v) {
+    var list = [];
+    v.groups.forEach(function (g) { g.categories.forEach(function (c) { if (!c.hidden && +c.carry_over === 0 && c.available > 0.004) list.push(c); }); });
+    var body = h('div', {class: 'stack'},
+      h('p', {class: 'muted'}, list.length
+        ? 'These envelopes have their carry-over switch off. Rolling the month over sends what is left in them back to Ready to Assign:'
+        : 'Every envelope carries its leftover into next month, so there is nothing to send back. Turn an envelope\'s rollover switch off to have its leftover return to Ready to Assign.'),
+      list.length ? h('div', {class: 'box'}, list.map(function (c) { return h('div', {class: 'kv'}, h('span', null, (c.emoji ? c.emoji + ' ' : '') + c.name), h('b', null, EV.money(c.available))); })) : null);
+    var m = K.modal('Roll over ' + EV.monthName(v.month), body, [
+      h('button', {class: 'btn ghost', onclick: function () { m.close(); }}, 'Close'),
+      list.length ? h('button', {class: 'btn primary', onclick: function () {
+        A('month/rollover', {month: v.month}).then(function (r) { m.close(); K.toast('Sent ' + EV.money(r.moved) + ' back to Ready to Assign'); K.refresh(); EV.side(); }, K.fail);
+      }}, 'Roll over') : null]);
   }
 
   function renameModal(c) {
@@ -174,19 +219,19 @@
           var sum = {a: 0, x: 0, v: 0}; g.categories.forEach(function (c) { if (!c.hidden) { sum.a += c.assigned; sum.x += c.activity; sum.v += c.available; } });
           var shut = S.shut[g.id];
           table.appendChild(h('div', {class: 'brow bgroup' + (shut ? ' shut' : ''), role: 'button', tabindex: 0, onclick: function () { S.shut[g.id] = !shut; localStorage.setItem('ev_shut', JSON.stringify(S.shut)); drawTable(); }},
-            h('span', {class: 'nm'}, h('span', {class: 'caret'}, K.icon('chevd', 14)), h('i', {style: {background: g.color}}), g.name), h('span', {class: 'n'}, EV.money(sum.a)), h('span', {class: 'n'}, EV.money(sum.x)), h('span', {class: 'n'}, EV.money(sum.v))));
+            h('span', {class: 'nm'}, h('span', {class: 'caret'}, K.icon('chevd', 14)), h('i', {style: {background: g.color}}), g.name), h('span', {class: 'n', 'data-l': 'Assigned'}, EV.money(sum.a)), h('span', {class: 'n', 'data-l': 'Activity'}, EV.money(sum.x)), h('span', {class: 'n', 'data-l': 'Available'}, EV.money(sum.v))));
           if (shut) return;
           list.forEach(function (c) {
             var tg = c.target, hasT = tg.kind !== 'none';
             var inp = h('input', {class: 'asg', type: 'text', inputmode: 'decimal', value: c.assigned.toFixed(2), 'aria-label': 'Assigned for ' + c.name, onclick: function (e) { e.stopPropagation(); this.select(); },
               onkeydown: function (e) { if (e.key === 'Enter') this.blur(); if (e.key === 'Escape') { this.value = c.assigned.toFixed(2); this.blur(); } },
               onchange: function () { A('assign', {month: v.month, category_id: c.id, amount: EV.num(this.value)}).then(function () { K.refresh(); EV.side(); }, function (e) { K.fail(e); K.refresh(); }); }});
-            var row = h('div', {class: 'brow' + (S.sel === c.id ? ' sel' : ''), role: 'button', tabindex: 0, onclick: function () { S.sel = S.sel === c.id ? null : c.id; K.$$('.brow.sel', table).forEach(function (x) { x.classList.remove('sel'); }); if (S.sel) row.classList.add('sel'); inspector(v, insp, cats); },
+            var row = h('div', {class: 'brow' + (S.sel === c.id ? ' sel' : ''), role: 'button', tabindex: 0, onclick: function () { S.sel = S.sel === c.id ? null : c.id; K.$$('.brow.sel', table).forEach(function (x) { x.classList.remove('sel'); }); if (S.sel) row.classList.add('sel'); inspector(v, insp, cats); if (S.sel) showInspector(insp); },
               onkeydown: function (e) { if (e.key === 'Enter') row.click(); }},
               h('span', {class: 'nm'}, h('span', null, (c.emoji ? c.emoji + ' ' : '') + c.name), hasT ? h('div', {class: 'tbar-l ' + (tg.state === 'underfunded' ? 'warn' : '')}, h('i', {style: {width: tg.pct + '%'}})) : null,
                 hasT && tg.needed > 0.004 ? h('small', null, EV.money(tg.needed) + ' ' + EV.T('More needed')) : (hasT ? h('small', null, EV.targetText(tg)) : null)),
-              h('span', {class: 'n'}, inp), h('span', {class: 'n'}, EV.money(c.activity)),
-              h('span', {class: 'n'}, h('button', {class: 'pill ' + EV.pillKind(c), type: 'button', style: {border: 0, cursor: 'pointer'}, 'aria-label': 'Available for ' + c.name, onclick: function (e) { e.stopPropagation(); if (c.available > 0.004) moveModal(c, v.month, cats); else { S.sel = c.id; row.click(); S.sel = c.id; inspector(v, insp, cats); } }}, EV.money(c.available))));
+              h('span', {class: 'n', 'data-l': 'Assigned'}, inp), h('span', {class: 'n', 'data-l': 'Activity'}, EV.money(c.activity)),
+              h('span', {class: 'n', 'data-l': 'Available'}, h('button', {class: 'pill ' + EV.pillKind(c), type: 'button', style: {border: 0, cursor: 'pointer'}, 'aria-label': 'Available for ' + c.name, onclick: function (e) { e.stopPropagation(); if (c.available > 0.004) moveModal(c, v.month, cats); else { S.sel = c.id; row.click(); S.sel = c.id; inspector(v, insp, cats); } }}, EV.money(c.available))));
             table.appendChild(row);
           });
         });

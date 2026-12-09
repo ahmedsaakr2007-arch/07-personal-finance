@@ -163,6 +163,8 @@ class Core:
         rta_id = self.rta_category()
         start = min(self.first_month(), upto)
         avail: dict[int, float] = {}
+        carry = {r["id"]: int(r["carry_over"]) for r in self.db.rows("SELECT id, carry_over FROM categories")}
+        released_total = 0.0
         overspent_total = 0.0
         income_total = 0.0
         assigned_total = 0.0
@@ -187,9 +189,13 @@ class Core:
                     if v["available"] < 0:
                         overspent_total += -v["available"]
                         avail[c] = 0.0
-                    else:
+                    elif carry.get(c, 1):
                         avail[c] = v["available"]
+                    else:
+                        released_total += v["available"]
+                        avail[c] = 0.0
             else:
                 table = row
-        rta = money(income_total - assigned_total - overspent_total)
-        return {"rows": table, "rta": rta, "income": money(income_total), "assigned_total": money(assigned_total), "overspent_prior": money(overspent_total)}
+        rta = money(income_total - assigned_total - overspent_total + released_total)
+        return {"rows": table, "rta": rta, "income": money(income_total), "assigned_total": money(assigned_total), "overspent_prior": money(overspent_total),
+                "released": money(released_total)}

@@ -1,6 +1,14 @@
 # Envelope
 
-Personal finance desktop app: accounts and payees, monthly budgets, split transactions, bills and recurring payments, loans, investments and net worth over time.
+Personal finance with envelope budgeting: every dollar of income is assigned to an envelope, and the board answers "what is left in each envelope" rather than "what did I spend".
+
+![The envelope board: assigned, activity and available for every category, with Ready to Assign at the top](docs/screenshots/01-envelope-board.png)
+
+![Adding a transaction, with the category picked by typing](docs/screenshots/02-add-transaction.png)
+
+![A single envelope: what carried over, its goal, its rollover switch, and the month totals](docs/screenshots/03-month-and-rollover.png)
+
+The app ships with a sample database that is made up: the accounts, balances, payees and transactions in the screenshots and in a fresh install are demo data, not a real person's money. Delete `envelope.db` to start from an empty file.
 
 ---
 

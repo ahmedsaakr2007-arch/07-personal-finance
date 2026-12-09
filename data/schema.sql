@@ -19,6 +19,7 @@ CREATE TABLE category_groups (id INTEGER PRIMARY KEY, name TEXT NOT NULL, color 
 DROP TABLE IF EXISTS categories;
 CREATE TABLE categories (
   id INTEGER PRIMARY KEY, group_id INTEGER NOT NULL REFERENCES category_groups(id), name TEXT NOT NULL, emoji TEXT NOT NULL DEFAULT '',
+  carry_over INTEGER NOT NULL DEFAULT 1,
   target_kind TEXT NOT NULL DEFAULT 'none' CHECK (target_kind IN ('none','monthly','weekly','by_date','spending')),
   target_amount REAL NOT NULL DEFAULT 0, target_date TEXT, note TEXT NOT NULL DEFAULT '', hidden INTEGER NOT NULL DEFAULT 0, sort INTEGER NOT NULL DEFAULT 0, UNIQUE (group_id, name)
 );

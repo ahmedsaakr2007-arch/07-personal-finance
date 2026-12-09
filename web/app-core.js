@@ -77,6 +77,45 @@
     });
     return s;
   };
+  /* A category field you can type into: type a few letters, then Enter or click a row. */
+  EV.catPicker = function (cats, value, blank) {
+    var list = cats.filter(function (c) { return !c.hidden; });
+    var chosen = list.filter(function (c) { return String(c.id) === String(value); })[0] || null;
+    function label(c) { return (c.emoji ? c.emoji + ' ' : '') + c.name; }
+    var input = h('input', {type: 'text', autocomplete: 'off', class: 'catpick-in', placeholder: blank || 'Type a category', value: chosen ? label(chosen) : '', 'aria-label': 'Category, type to filter'});
+    var menu = h('div', {class: 'catpick-menu', hidden: true});
+    var wrap = h('div', {class: 'catpick'}, input, menu);
+    wrap.value = chosen ? String(chosen.id) : '';
+    function pick(c) { chosen = c; wrap.value = c ? String(c.id) : ''; input.value = c ? label(c) : ''; menu.hidden = true; wrap.dispatchEvent(new Event('change')); }
+    function draw(q) {
+      K.clear(menu);
+      var t = (q || '').toLowerCase().trim();
+      var hits = list.filter(function (c) { return !t || label(c).toLowerCase().indexOf(t) >= 0 || String(c.group || '').toLowerCase().indexOf(t) >= 0; }).slice(0, 8);
+      if (!hits.length) menu.appendChild(h('div', {class: 'catpick-none'}, 'No category matches'));
+      hits.forEach(function (c) {
+        menu.appendChild(h('button', {type: 'button', class: 'catpick-row' + (chosen && chosen.id === c.id ? ' on' : ''), onclick: function (e) { e.preventDefault(); pick(c); }}, h('span', null, label(c)), h('small', null, c.group || '')));
+      });
+      menu.hidden = false;
+    }
+    input.addEventListener('focus', function () { draw(chosen && input.value === label(chosen) ? '' : input.value); });
+    input.addEventListener('input', function () { if (chosen) { chosen = null; wrap.value = ''; } draw(input.value); });
+    input.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape') { menu.hidden = true; input.blur(); }
+      if (e.key === 'Enter') { e.preventDefault(); var first = K.$('.catpick-row', menu); if (first) first.click(); }
+    });
+    input.addEventListener('blur', function () {
+      setTimeout(function () {
+        menu.hidden = true;
+        if (!chosen && input.value.trim()) {
+          var t = input.value.toLowerCase().trim();
+          var hit = list.filter(function (c) { return label(c).toLowerCase().indexOf(t) >= 0; })[0];
+          if (hit) pick(hit);
+        }
+      }, 120);
+    });
+    Object.defineProperty(wrap, 'disabled', {set: function (v) { input.disabled = !!v; if (v) menu.hidden = true; }, get: function () { return input.disabled; }});
+    return wrap;
+  };
   EV.acctSelect = function (accts, value, filter) {
     var s = h('select');
     accts.forEach(function (a) { if (a.closed || (filter && !filter(a))) return; var o = h('option', {value: a.id}, a.name); if (String(a.id) === String(value)) o.selected = true; s.appendChild(o); });
@@ -158,7 +197,7 @@
       var dir = tx.amount > 0 ? 'in' : 'out';
       var amt = K.input({type: 'number', step: '0.01', min: '0', value: tx.id ? Math.abs(tx.amount).toFixed(2) : '', placeholder: '0.00'});
       var seg = EV.segmented([['out', 'Outflow'], ['in', 'Inflow']], dir, function (v) { dir = v; });
-      var cat = EV.catSelect(cats, tx.category_id, 'Needs a category');
+      var cat = (tx.split || tx.transfer_id) ? EV.catSelect(cats, tx.category_id, 'Needs a category') : EV.catPicker(cats, tx.category_id, 'Type a category');
       if (tx.split) { cat.disabled = true; cat.insertBefore(h('option', {value: ''}, 'Split'), cat.firstChild); cat.selectedIndex = 0; }
       if (tx.transfer_id) cat.disabled = true;
       var memo = K.input({value: tx.memo || '', placeholder: 'Memo'});

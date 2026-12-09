@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from typing import Any, Callable
 
+from logic.exceptions import ValidationError
 from logic.hub import EnvelopeHub
 
 
@@ -19,6 +20,22 @@ def _f(value: Any, default: float = 0.0) -> float:
         return float(value)
     except (TypeError, ValueError):
         return default
+
+
+def _month(body: dict) -> str:
+    """The month is required: it is the one field every budget action needs."""
+    month = (body.get("month") or "").strip()
+    if not month:
+        raise ValidationError("Pick a month first")
+    return month
+
+
+def _need_int(body: dict, key: str) -> int:
+    """A required whole number, reported as a 400 rather than a 500."""
+    value = _int(body.get(key))
+    if value is None:
+        raise ValidationError("Missing or invalid field: " + key)
+    return value
 
 
 def build_routes(hub: EnvelopeHub) -> dict[str, Callable[[dict, dict], Any]]:
@@ -62,9 +79,12 @@ def build_routes(hub: EnvelopeHub) -> dict[str, Callable[[dict, dict], Any]]:
         # budget
         "/api/budget": lambda q, b: hub.month_view(q.get("month", "")),
         "/api/category": lambda q, b: hub.category_detail(int(q["id"]), q.get("month", hub.this_month())),
-        "/api/assign": lambda q, b: hub.assign(b["month"], int(b["category_id"]), _f(b.get("amount"))),
-        "/api/move": lambda q, b: hub.move_money(b["month"], int(b["from_id"]), int(b["to_id"]), _f(b.get("amount"))),
-        "/api/autoassign": lambda q, b: hub.auto_assign(b["month"], b.get("mode", "underfunded")),
+        "/api/assign": lambda q, b: hub.assign(_month(b), _need_int(b, "category_id"), _f(b.get("amount"))),
+        "/api/move": lambda q, b: hub.move_money(_month(b), _need_int(b, "from_id"), _need_int(b, "to_id"), _f(b.get("amount"))),
+        "/api/autoassign": lambda q, b: hub.auto_assign(_month(b), b.get("mode", "underfunded")),
+        "/api/category/carry": lambda q, b: hub.set_carry(int(b["id"]), bool(b.get("carry_over"))),
+        "/api/month/rollover": lambda q, b: hub.rollover_month(b.get("month", "")),
+        "/api/month/summary": lambda q, b: hub.month_summary(q.get("month", "")),
         "/api/group/add": lambda q, b: hub.add_group(b.get("name", ""), b.get("color", "#545BFE")),
         "/api/category/add": lambda q, b: hub.add_category(int(b["group_id"]), b.get("name", ""), b.get("emoji", "")),
         "/api/category/edit": lambda q, b: hub.edit_category(int(b["id"]), b.get("name"), b.get("note"), b.get("hidden"), b.get("emoji")),

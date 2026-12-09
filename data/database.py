@@ -31,7 +31,16 @@ class Database:
             self._conn = sqlite3.connect(self.path, check_same_thread=False)
             self._conn.row_factory = sqlite3.Row
             self._conn.execute("PRAGMA foreign_keys = ON")
+            self._migrate(self._conn)
         return self._conn
+
+    @staticmethod
+    def _migrate(conn: sqlite3.Connection) -> None:
+        """Add columns that older database files do not have yet."""
+        cols = {r[1] for r in conn.execute("PRAGMA table_info(categories)").fetchall()}
+        if cols and "carry_over" not in cols:
+            conn.execute("ALTER TABLE categories ADD COLUMN carry_over INTEGER NOT NULL DEFAULT 1")
+            conn.commit()
 
     def close(self) -> None:
         if self._conn is not None:

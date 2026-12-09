@@ -30,7 +30,7 @@ def make_server(routes: dict[str, Handler], host: str, port: int) -> ThreadingHT
     """Build the server. ``routes`` maps ``/api/name`` to ``fn(query, body)``."""
 
     class RequestHandler(BaseHTTPRequestHandler):
-        server_version = "Studio/1.0"
+        server_version = "Envelope/1.0"
 
         def log_message(self, format: str, *args: Any) -> None:   # keep the console quiet
             return
@@ -68,6 +68,9 @@ def make_server(routes: dict[str, Handler], host: str, port: int) -> ThreadingHT
                     result = handler(query, body)
             except ValidationError as exc:
                 self._json(400, {"error": str(exc), "rule": getattr(exc, "rule", "")})
+                return
+            except (KeyError, TypeError, ValueError) as exc:
+                self._json(400, {"error": "Missing or invalid field: %s" % exc})
                 return
             except Exception as exc:                        # never leak a traceback page
                 self._json(500, {"error": "Something went wrong: %s" % exc})
