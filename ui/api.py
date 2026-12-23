@@ -52,7 +52,14 @@ def build_routes(hub: EnvelopeHub) -> dict[str, Callable[[dict, dict], Any]]:
     def register(q: dict, b: dict) -> Any:
         return hub.register(_int(q.get("account_id")), q.get("q", ""), _int(q.get("category_id")), q.get("start", ""), q.get("end", ""), q.get("cleared", ""), q.get("pending") == "1", int(q.get("limit", 400)))
 
+    def signin(q: dict, b: dict) -> Any:
+        """The demo account the listing hands out. Nothing changes here."""
+        if not (str(b.get("user", "")).strip().lower() == "demo" and str(b.get("pass", "")) == "demo1234"):
+            raise ValidationError("Wrong username or password.")
+        return {"ok": True}
+
     return {
+        "/api/signin": signin,
         # overview and accounts
         "/api/overview": lambda q, b: hub.overview(),
         "/api/accounts": lambda q, b: hub.accounts(),

@@ -4,6 +4,26 @@
   var h = K.h, EV = window.EV;
   EV.openSearch = function () { EV.search(); };
   document.addEventListener('keydown', function (e) { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); EV.search(); } });
+  EV.signin = function (done) {
+    var portal = document.getElementById('portal'), main = document.getElementById('main');
+    portal.hidden = true;
+    var user = 'demo', pass = '', msg = h('div', {class: 'res', hidden: true});
+    function submit() {
+      K.api('signin', {user: user, pass: pass}).then(function () {
+        sessionStorage.setItem('ev_auth', '1'); done();
+      }).catch(function (e) { msg.hidden = false; msg.textContent = (e && e.message) || 'Wrong username or password.'; });
+    }
+    var userIn = h('input', {class: 'input', value: user, 'aria-label': 'Username', oninput: function (e) { user = e.target.value; }});
+    var passIn = h('input', {class: 'input', type: 'password', 'aria-label': 'Password', oninput: function (e) { pass = e.target.value; }, onkeydown: function (e) { if (e.key === 'Enter') submit(); }});
+    K.clear(main);
+    main.appendChild(h('div', {style: {maxWidth: '420px', margin: '10vh auto', padding: '24px'}},
+      h('h1', {style: {fontSize: '28px'}}, 'Sign in to Envelope'),
+      h('div', {class: 'stack'}, K.field('Username', userIn), K.field('Password', passIn),
+        h('button', {class: 'btn primary', type: 'button', onclick: submit}, 'Sign in'), msg),
+      h('p', {style: {margin: '14px 0 0', fontSize: '13px', color: 'var(--muted)'}}, 'Demo account: demo \u00b7 demo1234')));
+    passIn.focus();
+  };
+
   function start() {
     var portal = document.getElementById('portal'); portal.hidden = false;
     var main = document.getElementById('main'), sb = document.getElementById('sb');
@@ -14,5 +34,10 @@
     K.router(pages, main, function () { EV.side(); });
     if (window.I18N) I18N.apply();
   }
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
+  function boot() {
+    if (sessionStorage.getItem('ev_auth') === '1') { start(); return; }
+    document.getElementById('portal').hidden = true;
+    EV.signin(start);
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
 })();
