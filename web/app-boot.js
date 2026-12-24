@@ -5,6 +5,7 @@
   EV.openSearch = function () { EV.search(); };
   document.addEventListener('keydown', function (e) { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); EV.search(); } });
   EV.signin = function (done) {
+    var portal = document.getElementById('portal'); if (portal) portal.hidden = false;
     var main = document.getElementById('main');
     var sb = document.getElementById('sb'); if (sb) sb.style.display = 'none';
     var bar = document.querySelector('.mbar'); if (bar) bar.style.display = 'none';
