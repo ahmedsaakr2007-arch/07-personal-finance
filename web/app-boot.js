@@ -5,8 +5,9 @@
   EV.openSearch = function () { EV.search(); };
   document.addEventListener('keydown', function (e) { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); EV.search(); } });
   EV.signin = function (done) {
-    var portal = document.getElementById('portal'), main = document.getElementById('main');
-    portal.hidden = true;
+    var main = document.getElementById('main');
+    var sb = document.getElementById('sb'); if (sb) sb.style.display = 'none';
+    var bar = document.querySelector('.mbar'); if (bar) bar.style.display = 'none';
     var user = 'demo', pass = '', msg = h('div', {class: 'res', hidden: true});
     function submit() {
       K.api('signin', {user: user, pass: pass}).then(function () {
@@ -36,7 +37,6 @@
   }
   function boot() {
     if (sessionStorage.getItem('ev_auth') === '1') { start(); return; }
-    document.getElementById('portal').hidden = true;
     EV.signin(start);
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
