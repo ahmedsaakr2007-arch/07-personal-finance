@@ -51,6 +51,13 @@
     ['budget', 'overview', 'accounts', 'reports', 'recurring', 'debt', 'invest', 'rules', 'settings'].forEach(function (k) { pages[k] = EV.PAGES[k]; });
     if (!location.hash) location.hash = '#/budget';
     K.router(pages, main, function () { EV.side(); foot(main); });
+    if (window.MutationObserver) {
+      new MutationObserver(function () {
+        var f = main.querySelector('.appfoot');
+        if (f && main.lastChild !== f) main.appendChild(f);
+        else if (!f) foot(main);
+      }).observe(main, {childList: true});
+    }
     if (window.I18N) I18N.apply();
   }
   function boot() {
