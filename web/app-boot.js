@@ -1,6 +1,18 @@
 /* Envelope web app, part 6: start-up. */
 (function () {
   'use strict';
+  function foot(mount) {
+    if (mount.querySelector('.appfoot')) return;
+    var f = document.createElement('footer');
+    f.className = 'appfoot no-print';
+    var a = document.createElement('a');
+    a.href = '/';
+    a.textContent = 'Envelope';
+    f.appendChild(a);
+    f.appendChild(document.createTextNode(' \u00B7 ' + new Date().getFullYear()));
+    mount.appendChild(f);
+  }
+
   var h = K.h, EV = window.EV;
   EV.openSearch = function () { EV.search(); };
   document.addEventListener('keydown', function (e) { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); EV.search(); } });
@@ -33,7 +45,7 @@
     var pages = {};
     ['budget', 'overview', 'accounts', 'reports', 'recurring', 'debt', 'invest', 'rules', 'settings'].forEach(function (k) { pages[k] = EV.PAGES[k]; });
     if (!location.hash) location.hash = '#/budget';
-    K.router(pages, main, function () { EV.side(); });
+    K.router(pages, main, function () { EV.side(); foot(main); });
     if (window.I18N) I18N.apply();
   }
   function boot() {
